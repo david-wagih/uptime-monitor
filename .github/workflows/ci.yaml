@@ -33,7 +33,13 @@ jobs:
         steps:
           - name: Checkout
             uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-            
+
+          - name: Set up QEMU
+            uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+          - name: Set up Docker Buildx
+            uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
           - name: Log in to GitHub Container Registry
             uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
             with:
@@ -55,7 +61,8 @@ jobs:
             with:
               context: .
               push: false
-              load: true
+              load: true # only one platform can be loaded into the local daemon
+              platforms: linux/amd64
               tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:scan
               labels: ${{ steps.meta.outputs.labels }}
           - name: Trivy Image Scan
@@ -71,6 +78,7 @@ jobs:
             with:
               context: .
               push: ${{ github.event_name != 'pull_request' }}
+              platforms: linux/amd64,linux/arm64
               tags: ${{ steps.meta.outputs.tags }}
               labels: ${{ steps.meta.outputs.labels }}
     helm-chart:
