@@ -1,0 +1,6 @@
+image:
+  tag: sha-3ba8d76
+api:
+  replicas: 2
+postgresql:
+  password: prod-not-a-secret-either

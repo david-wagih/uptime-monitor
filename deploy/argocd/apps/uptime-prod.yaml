@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: uptime-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:david-wagih/uptime-monitor.git
+    targetRevision: main
+    path: charts/uptime-monitor
+    helm:
+      releaseName: uptime-monitor
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: uptime-prod
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
