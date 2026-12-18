@@ -38,7 +38,7 @@ COPY . .
 # Step 3: Install the project itself into .venv
 RUN uv sync --frozen --no-dev
 
-FROM gcr.io/distroless/cc-debian13@sha256:95f94c4e376e82357b553707ea1b508de67776f1180b225baeefd37bd314da5f AS runtime
+FROM gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a AS runtime
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
