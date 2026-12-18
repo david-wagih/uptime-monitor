@@ -1,5 +1,5 @@
 image:
-  tag: sha-3ba8d76
+  tag: notfound
 config:
   checkIntervalSeconds: 15
 postgresql:
