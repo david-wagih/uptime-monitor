@@ -49,19 +49,21 @@ Status as of the last run-through (2026-12-18) — re-verify closer to go-live, 
 goes stale fast (tags, CI runs, cluster state).
 
 - [x] **Image architecture**: WAS a real blocker — Mac is `arm64`, kind nodes are
-      `aarch64`, but `ghcr.io/david-wagih/uptime-monitor:sha-949f2fb` was amd64-only.
-      Fixed by adding QEMU + Buildx and `platforms: linux/amd64,linux/arm64` to
-      `.github/workflows/ci.yaml` (both setup steps + the final push step; the
-      scan-build step stays pinned to `linux/amd64` since `load: true` can't load a
-      multi-arch manifest). **Still to do:** commit + push this change, wait for CI
-      to finish, then re-check with
-      `crane manifest ghcr.io/david-wagih/uptime-monitor:sha-<new>` for both
-      `amd64` and `arm64` platform entries before going live.
-- [x] **Pick the tag to deploy**: latest pushed tag today was `sha-949f2fb`
-      (matches HEAD). Once the multi-arch CI run above lands, use *that* new
-      `sha-xxxxxxx` instead — it's the first one that's actually arm64-safe.
-      `Chart.yaml` in Git still says the older `appVersion: "sha-8896dbf"`; ignore
-      it, Git is never bumped there by CI.
+      `aarch64`, but the original `sha-949f2fb` image was amd64-only. Fixed by
+      adding QEMU + Buildx and `platforms: linux/amd64,linux/arm64` to
+      `.github/workflows/ci.yaml` (commit `bbcc084`). That run then failed on an
+      unrelated Trivy gate — 3 new HIGH CVEs (glibc, OpenSSL) in the pinned
+      distroless digest — fixed properly (not ignored) by bumping
+      `gcr.io/distroless/cc-debian13` to the current digest in the Dockerfile
+      (commit `3ba8d76`), verified locally with `trivy image` (0 HIGH/CRITICAL)
+      before pushing. CI is now green and
+      `crane manifest ghcr.io/david-wagih/uptime-monitor:sha-3ba8d76` confirms
+      both `linux/amd64` and `linux/arm64` manifests. **Done — nothing left here.**
+- [x] **Pick the tag to deploy**: use **`sha-3ba8d76`** — the first tag that's
+      both arm64-safe and CVE-clean. Chart `0.1.0-sha-3ba8d76` is pushed to GHCR
+      too. `Chart.yaml` in Git still says the older `appVersion: "sha-8896dbf"`;
+      ignore it, Git is never bumped there by CI — put `sha-3ba8d76` directly in
+      `values-staging.yaml` / `values-prod.yaml` during the live.
 - [x] **GHCR package visibility**: confirmed public — anonymous `crane ls
       ghcr.io/david-wagih/uptime-monitor` and `crane ls
       ghcr.io/david-wagih/charts/uptime-monitor` both worked with no auth. No
