@@ -1,5 +1,5 @@
 image:
-  tag: sha-3ba8d76
+  tag: sha-39c0ea1
 otel:
   enabled: true # takes effect once image.tag points at an instrumented build
 config:
