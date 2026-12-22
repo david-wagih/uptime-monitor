@@ -1,5 +1,7 @@
 image:
   tag: sha-3ba8d76
+otel:
+  enabled: true # takes effect once image.tag points at an instrumented build
 config:
   checkIntervalSeconds: 15
 postgresql:

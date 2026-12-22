@@ -1,0 +1,47 @@
+# OpenTelemetry Collector: the one address the app knows. It receives OTLP and fans out
+# to a backend per signal, so swapping a backend never touches application code.
+fullnameOverride: otel-collector
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-k8s
+
+# Adds k8s.pod.name, k8s.namespace.name, k8s.deployment.name... to every signal.
+presets:
+  kubernetesAttributes:
+    enabled: true
+
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 256Mi }
+
+config:
+  receivers:
+    # the chart ships these by default; we only speak OTLP
+    jaeger: null
+    zipkin: null
+    prometheus: null
+  processors:
+    batch: null # deprecated upstream; the exporters batch on their own
+  exporters:
+    otlp_http/prometheus:
+      endpoint: http://prometheus-server.observability/api/v1/otlp
+    otlp_http/loki:
+      endpoint: http://loki.observability:3100/otlp
+    otlp_grpc/tempo:
+      endpoint: tempo.observability:4317
+      tls:
+        insecure: true
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter]
+        exporters: [otlp_grpc/tempo]
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter]
+        exporters: [otlp_http/prometheus]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter]
+        exporters: [otlp_http/loki]

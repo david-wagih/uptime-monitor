@@ -11,6 +11,11 @@ config:
   checkIntervalSeconds: 15
   checkTimeoutSeconds: 10
 
+# OpenTelemetry. When enabled, api and worker send traces, metrics and logs over OTLP.
+otel:
+  enabled: false
+  endpoint: http://otel-collector.observability:4318
+
 api:
   replicas: 1
   port: 8000

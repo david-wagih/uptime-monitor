@@ -1,0 +1,7 @@
+# Tempo: traces. One pod, local storage.
+tempo:
+  reportingEnabled: false
+  retention: 24h
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 768Mi }

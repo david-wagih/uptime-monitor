@@ -1,0 +1,150 @@
+# Prometheus: metrics. Receives OTLP from the collector, and still scrapes the cluster
+# (kubelet/cAdvisor and kube-state-metrics) for pod memory, CPU and restarts.
+# Alertmanager groups and routes alerts. No receiver is configured, so nothing is sent
+# anywhere: watch alerts in Grafana (Alerting) or the Alertmanager UI.
+alertmanager:
+  enabled: true
+  persistence:
+    enabled: false
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+prometheus-pushgateway:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+kube-state-metrics:
+  enabled: true
+
+server:
+  persistentVolume:
+    enabled: false # lab setup: data is lost if the pod restarts
+  retention: 2d
+  extraFlags:
+    - web.enable-lifecycle
+    - web.enable-otlp-receiver
+  otlp:
+    # turn these resource attributes into labels we can filter on
+    promote_resource_attributes:
+      - k8s.namespace.name
+      - k8s.pod.name
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+# Alert rules. SLOs: 99% of check cycles succeed, 99.5% of API requests are not 5xx.
+# A burn rate alert needs both a short and a long window over the limit: the long one
+# ignores blips, the short one lets the alert resolve soon after the problem stops.
+serverFiles:
+  recording_rules.yml:
+    groups:
+      - name: uptime-slo
+        rules:
+          - record: uptime:check_cycles_error_ratio:rate5m
+            expr: |
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total{result="error"}[5m]))
+              /
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total[5m]))
+          - record: uptime:check_cycles_error_ratio:rate30m
+            expr: |
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total{result="error"}[30m]))
+              /
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total[30m]))
+          - record: uptime:check_cycles_error_ratio:rate1h
+            expr: |
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total{result="error"}[1h]))
+              /
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total[1h]))
+          - record: uptime:check_cycles_error_ratio:rate6h
+            expr: |
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total{result="error"}[6h]))
+              /
+              sum by (k8s_namespace_name) (rate(uptime_check_cycles_total[6h]))
+          - record: uptime:api_requests_error_ratio:rate5m
+            expr: |
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api",http_response_status_code=~"5.."}[5m]))
+              /
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api"}[5m]))
+          - record: uptime:api_requests_error_ratio:rate30m
+            expr: |
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api",http_response_status_code=~"5.."}[30m]))
+              /
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api"}[30m]))
+          - record: uptime:api_requests_error_ratio:rate1h
+            expr: |
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api",http_response_status_code=~"5.."}[1h]))
+              /
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api"}[1h]))
+          - record: uptime:api_requests_error_ratio:rate6h
+            expr: |
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api",http_response_status_code=~"5.."}[6h]))
+              /
+              sum by (k8s_namespace_name) (rate(http_server_request_duration_seconds_count{job=~".*uptime-api"}[6h]))
+  alerting_rules.yml:
+    groups:
+      - name: uptime-alerts
+        rules:
+          - alert: CheckCyclesFastBurn
+            expr: |
+              uptime:check_cycles_error_ratio:rate5m > 0.144
+              and
+              uptime:check_cycles_error_ratio:rate1h > 0.144
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "Check cycles are failing: error budget burning 14.4x too fast in {{ $labels.k8s_namespace_name }}"
+          - alert: CheckCyclesSlowBurn
+            expr: |
+              uptime:check_cycles_error_ratio:rate30m > 0.06
+              and
+              uptime:check_cycles_error_ratio:rate6h > 0.06
+            for: 2m
+            labels: { severity: warning }
+            annotations:
+              summary: "Check cycles are failing: error budget burning 6x too fast in {{ $labels.k8s_namespace_name }}"
+          - alert: ApiRequestsFastBurn
+            expr: |
+              uptime:api_requests_error_ratio:rate5m > 0.072
+              and
+              uptime:api_requests_error_ratio:rate1h > 0.072
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "API requests are returning 5xx: error budget burning 14.4x too fast in {{ $labels.k8s_namespace_name }}"
+          - alert: ApiRequestsSlowBurn
+            expr: |
+              uptime:api_requests_error_ratio:rate30m > 0.03
+              and
+              uptime:api_requests_error_ratio:rate6h > 0.03
+            for: 2m
+            labels: { severity: warning }
+            annotations:
+              summary: "API requests are returning 5xx: error budget burning 6x too fast in {{ $labels.k8s_namespace_name }}"
+          - alert: MonitorDown
+            expr: |
+              max by (k8s_namespace_name, monitor) (uptime_monitor_up) == 0
+            for: 2m
+            labels: { severity: warning }
+            annotations:
+              summary: "{{ $labels.monitor }} is down ({{ $labels.k8s_namespace_name }})"
+          - alert: WorkerUnavailable
+            expr: |
+              kube_deployment_status_replicas_available{namespace=~"uptime.*",deployment=~".*-worker"} == 0
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "No worker in {{ $labels.namespace }}: nothing is being checked"
+          - alert: ApiUnavailable
+            expr: |
+              kube_deployment_status_replicas_available{namespace=~"uptime.*",deployment=~".*-api"} == 0
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "No ready api pod in {{ $labels.namespace }}"
+          - alert: PodRestarting
+            expr: |
+              increase(kube_pod_container_status_restarts_total{namespace=~"uptime.*"}[10m]) > 2
+            for: 1m
+            labels: { severity: warning }
+            annotations:
+              summary: "{{ $labels.pod }} keeps restarting"

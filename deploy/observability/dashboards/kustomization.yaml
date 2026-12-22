@@ -1,0 +1,7 @@
+# Builds the dashboard ConfigMap that Grafana mounts (used by make and by Argo CD).
+configMapGenerator:
+  - name: uptime-dashboards
+    files:
+      - uptime.json
+generatorOptions:
+  disableNameSuffixHash: true

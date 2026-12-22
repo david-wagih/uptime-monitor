@@ -1,0 +1,9 @@
+# Overrides for the app chart on the local cluster: use the locally built, instrumented image.
+# (`make app-up` builds it and loads it into kind.)
+image:
+  repository: uptime-monitor
+  tag: otel
+otel:
+  enabled: true
+postgresql:
+  password: local-not-a-secret

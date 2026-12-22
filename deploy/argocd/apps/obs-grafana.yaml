@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: obs-grafana
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: grafana
+      targetRevision: 15.5.2
+      helm:
+        releaseName: grafana
+        valueFiles:
+          - $values/deploy/observability/grafana.yaml
+    - repoURL: git@github.com:david-wagih/uptime-monitor.git # only provides $values
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:david-wagih/uptime-monitor.git
+      targetRevision: main
+      path: deploy/observability/dashboards
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

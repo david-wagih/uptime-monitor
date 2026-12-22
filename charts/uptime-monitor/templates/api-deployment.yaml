@@ -27,6 +27,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             {{- include "uptime.env" . | nindent 12 }}
+            {{- include "uptime.otelEnv" (dict "ctx" . "component" "api") | nindent 12 }}
           ports:
             - name: http
               containerPort: {{ .Values.api.port }}

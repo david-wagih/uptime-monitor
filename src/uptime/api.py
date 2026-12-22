@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from opentelemetry.instrumentation.utils import suppress_instrumentation
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
@@ -13,8 +14,10 @@ from sqlalchemy.orm import Session
 from uptime.config import settings
 from uptime.db import get_session
 from uptime.models import CheckResult, Monitor
+from uptime.telemetry import is_probe, setup_telemetry
 
-app = FastAPI(title="Uptime Monitor")
+setup_telemetry()
+app = FastAPI(title="Uptime Monitor", telemetry={"exclude": is_probe})
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -79,7 +82,8 @@ def healthz() -> dict[str, str]:
 def readyz(session: SessionDep) -> dict[str, str]:
     """Readiness: we can reach the database."""
     try:
-        session.execute(text("SELECT 1"))
+        with suppress_instrumentation():  # no orphan SQL trace every probe period
+            session.execute(text("SELECT 1"))
     except Exception as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "database unavailable") from exc
     return {"status": "ready"}

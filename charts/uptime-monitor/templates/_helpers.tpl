@@ -66,3 +66,17 @@ postgresql+psycopg://{{ .username }}:{{ .password | urlquery }}@{{ include "upti
       key: UPTIME_ADMIN_TOKEN
 {{- end }}
 {{- end -}}
+
+{{/* OpenTelemetry env for api and worker: call with (dict "ctx" $ "component" "api") */}}
+{{- define "uptime.otelEnv" -}}
+{{- if .ctx.Values.otel.enabled }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ .ctx.Values.otel.endpoint | quote }}
+- name: OTEL_SERVICE_NAME
+  value: uptime-{{ .component }}
+- name: OTEL_RESOURCE_ATTRIBUTES
+  value: service.namespace={{ .ctx.Release.Namespace }}
+- name: OTEL_METRIC_EXPORT_INTERVAL
+  value: "15000"
+{{- end }}
+{{- end -}}

@@ -1,0 +1,59 @@
+# Grafana: one UI over all three backends, with links between them.
+adminPassword: admin # local lab only
+resources:
+  requests: { cpu: 50m, memory: 192Mi }
+  limits: { memory: 512Mi }
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-server.observability
+        isDefault: true
+      - name: Alertmanager
+        uid: alertmanager
+        type: alertmanager
+        url: http://prometheus-alertmanager.observability:9093
+        jsonData:
+          implementation: prometheus
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki.observability:3100
+        jsonData:
+          derivedFields: # log line -> its trace
+            - name: trace
+              matcherType: label
+              matcherRegex: trace_id
+              datasourceUid: tempo
+              url: "$${__value.raw}"
+              urlDisplayLabel: Open trace
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        url: http://tempo.observability:3200
+        jsonData:
+          tracesToLogsV2: # span -> the logs written during it
+            datasourceUid: loki
+            spanStartTimeShift: -1m
+            spanEndTimeShift: 1m
+            filterByTraceID: true
+            tags:
+              - key: service.name
+                value: service_name
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        folder: ""
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/default
+# `make obs-up` creates this ConfigMap from deploy/observability/dashboards/
+dashboardsConfigMaps:
+  default: uptime-dashboards
