@@ -112,7 +112,14 @@ Start `make app` **before** stopping the database: a port-forward cannot attach 
 
 ## GitOps: hand the stack to Argo CD
 
-Argo CD reads the private repo with the read-only deploy key from Part 7.
+Argo CD reads the repo with a read-only deploy key. If `~/.ssh/argocd-uptime` does not exist,
+create it and add the **public** half under GitHub → Settings → Deploy keys (write access off).
+Do this before the stream.
+
+```bash
+ssh-keygen -t ed25519 -C "argocd-kind" -f ~/.ssh/argocd-uptime -N ""
+cat ~/.ssh/argocd-uptime.pub     # public key only, never show the private one on stream
+```
 
 ```bash
 make argocd-up
