@@ -120,3 +120,10 @@ obs-sync: ## Ask Argo CD to sync the observability applications
 
 alerts: ## Port-forward Alertmanager to http://localhost:9093
 	$(KUBECTL) -n $(OBS_NS) port-forward svc/prometheus-alertmanager 9093:9093
+
+.PHONY: teardown
+
+teardown: ## Delete everything local: kind cluster, Compose stack and data, built images
+	kind delete cluster --name $(CLUSTER)
+	$(COMPOSE) down -v --remove-orphans
+	-docker image rm uptime-monitor:otel localhost/uptime-monitor-app:hardened
